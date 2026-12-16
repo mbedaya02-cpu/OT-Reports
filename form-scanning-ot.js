@@ -1,332 +1,267 @@
 // =====================================================================
-//  "تقرير الملاحظة الأولية" — Initial Scanning, OCCUPATIONAL THERAPY version (config dept "ot"):
-//  infants, preschool, school age, adolescents and adults, each with its own OT skills.
-//
-//  Each skill is rated: shown / emerging / not shown / not rated (default).
-//  "Not rated" never appears in the report. Single-choice questions turn into ready,
-//  gentle sentences. Wording avoids diagnostic terms and alarming words on purpose.
+//  "التقييم الأولي — العلاج الوظيفي" (report type «تقرير الملاحظة الأولية», OT site only).
+//  Built on the department's own template (نموذج التقييم الأولي – العلاج الوظيفي):
+//   1. basic data · 2. reason for referral · 3. developmental & medical history ·
+//   4. functional areas (8 domains, "is there a difficulty? yes / no", blank = not suitable for the age) ·
+//   5. environment & aids · 6. summary (worked out from section 4) · 7. decision, suggested tests, referrals ·
+//   signatures (OT therapist + parent).
+//  Notes are optional everywhere.
 // =====================================================================
 (function () {
   if (!window.FC || window.FC.DEPT.id !== "ot") return;
-  const { L, O, gx, lines, d10 } = window.FC;
+  const { L, O, gx, lines, lbl, lblMany, dmy, nationality } = window.FC;
 
-  const R4 = [O("shown", "ظهرت", "Shown"), O("emerging", "بدأت تظهر", "Emerging"), O("not", "لم تظهر", "Not shown"), O("na", "لم تُقيَّم", "Not rated")];
-  const NA = O("na", "لم تُقيَّم", "Not rated");
-  // Articulation and speech: typical / atypical (+ a note box that opens for atypical) / not rated
-  const OK3 = [O("ok", "سليم", "Typical"), O("bad", "غير سليم", "Atypical"), O("na", "لم تُقيَّم", "Not rated")];
-
-  // ---- OT single-choice questions
-  const Q = {
-    attn2: { label: L("الانتباه والجلوس أثناء الجلسة", "Attention and sitting during the session"), options: [
-      O("good", "جيد", "Good", { s: L("{حافظ|حافظت} على الجلوس والانتباه خلال معظم الجلسة.", "{He|She} stayed seated and attentive through most of the session.") }),
-      O("vary", "متذبذب", "Variable", { s: L("كان {جلوسه|جلوسها} {وانتباهه|وانتباهها} متذبذباً، و{احتاج|احتاجت} أحياناً إلى إعادة توجيه.", "{His|Her} sitting and attention varied, and {he|she} sometimes needed redirection.") }),
-      O("short", "قصير", "Short", { s: L("كانت مدة الجلوس والانتباه قصيرة، وسنتعرّف أكثر على ذلك في الجلسات القادمة.", "Sitting and attention were short; we will learn more about this in the coming sessions.") }),
-      NA] },
-    hand: { label: L("اليد المسيطرة", "Hand dominance"), options: [
-      O("right", "اليمنى", "Right", { s: L("اليد المسيطرة هي اليمنى.", "The dominant hand is the right.") }),
-      O("left", "اليسرى", "Left", { s: L("اليد المسيطرة هي اليسرى.", "The dominant hand is the left.") }),
-      O("none", "غير محددة", "Not established", { s: L("اليد المسيطرة لم تتحدد بعد.", "Hand dominance is not yet established.") }),
-      NA] },
-    feedmode: { label: L("طريقة التغذية الحالية", "Current feeding method"), options: [
-      O("breast", "رضاعة طبيعية / زجاجة", "Breast / bottle", { s: L("{يعتمد|تعتمد} حالياً على الرضاعة (الطبيعية أو بالزجاجة).", "{He|She} currently feeds mainly by breast or bottle.") }),
-      O("mixed", "رضاعة + أطعمة مهروسة", "Milk + purées", { s: L("{يتناول|تتناول} الحليب مع أطعمة مهروسة أو طرية.", "{He|She} takes milk along with puréed or soft foods.") }),
-      O("family", "طعام العائلة المقطّع", "Chopped family food", { s: L("{يتناول|تتناول} طعام العائلة المقطّع.", "{He|She} eats chopped family food.") }),
-      NA] },
+  const YN = [O("yes", "نعم", "Yes"), O("no", "لا", "No"), O("na", "—", "—")];
+  const AGE_GROUPS = [
+    O("0_3", "0–3 سنوات", "0–3 years"), O("3_6", "3–6 سنوات", "3–6 years"), O("6_12", "6–12 سنة", "6–12 years"),
+    O("12_18", "12–18 سنة", "12–18 years"), O("adult", "بالغ (18+)", "Adult (18+)"),
+  ];
+  const groupFor = (m) => (m == null || isNaN(m) ? "" : m < 36 ? "0_3" : m < 72 ? "3_6" : m < 144 ? "6_12" : m < 216 ? "12_18" : "adult");
+  // quick age reference from the template's appendix (a guide for the therapist, not printed)
+  const REF = {
+    "0_3": L("0–1 سنة: يرفع رأسه وهو على بطنه (3–4 أشهر) • ينقل الأشياء بين يديه (≈6 أشهر) • يجلس دون دعم (6–9 أشهر) • قبضة الملقط (9–12 شهراً). 1–3 سنوات: يمشي مستقلاً (12–18 شهراً) • يخربش بالقلم (≈18 شهراً) • يبني برجاً من 6 مكعبات (≈2 سنة) • يأكل بالملعقة مع بعض الانسكاب • يخلع ملابس بسيطة.",
+      "0–1 year: lifts head on tummy (3–4 months) • passes objects between hands (≈6 months) • sits without support (6–9 months) • pincer grasp (9–12 months). 1–3 years: walks independently (12–18 months) • scribbles (≈18 months) • builds a 6-block tower (≈2 years) • eats with a spoon with some spilling • takes off simple clothes."),
+    "3_6": L("يقفز بالقدمين • ينسخ دائرة (3 س) ومربعاً (4 س) ومثلثاً (5 س) • يقص على خط مستقيم (4–5 س) • يلبس بمساعدة بسيطة • يستخدم الحمام باستقلالية (≈4 س).",
+      "Jumps with both feet • copies a circle (3 y), square (4 y) and triangle (5 y) • cuts on a straight line (4–5 y) • dresses with a little help • uses the toilet independently (≈4 y)."),
+    "6_12": L("يربط الحذاء (6–7 س) • كتابة مقروءة بسرعة مناسبة للصف • يستخدم السكين والشوكة • ينظم أغراضه المدرسية • يشارك في ألعاب تتطلب تناسقاً.",
+      "Ties shoelaces (6–7 y) • legible handwriting at a speed suited to the grade • uses knife and fork • organizes school belongings • joins games that need coordination."),
+    "12_18": L("استقلالية كاملة في العناية الذاتية • تنظيم الوقت والواجبات • مهارات حياتية أولية (المال، وجبة بسيطة) • المشاركة الاجتماعية والمدرسية.",
+      "Fully independent self-care • manages time and homework • basic life skills (money, a simple meal) • social and school participation."),
+    adult: L("العناية الذاتية والمنزلية • التنقل في المجتمع • العمل أو التدريب المهني • الأمان في المنزل • الترفيه والمشاركة الاجتماعية.",
+      "Self-care and home care • moving around the community • work or vocational training • safety at home • leisure and social participation."),
   };
 
-  // ---- OT skills per age group (nouns, so they read the same for boys and girls)
-  const SK2 = {
-    infant_motor: [O("head", "التحكم بالرأس", "Head control"), O("roll", "التقلّب", "Rolling"), O("sit", "الجلوس دون دعم", "Sitting without support"),
-      O("crawl", "الحبو", "Crawling"), O("stand", "الوقوف والمشي بمساعدة", "Standing and walking with help"), O("tone", "التوتر العضلي", "Muscle tone")],
-    infant_fine: [O("reach", "مدّ اليد نحو الألعاب", "Reaching for toys"), O("grasp", "إمساك الأشياء", "Grasping objects"), O("transfer", "نقل الأشياء بين اليدين", "Passing objects hand to hand"),
-      O("pincer", "الإمساك بالإبهام والسبابة", "Thumb-finger grasp"), O("release", "إفلات الأشياء بإرادة", "Voluntary release"), O("bang", "الطرق بلعبتين معاً", "Banging two toys together")],
-    infant_sensory: [O("touch", "تقبّل اللمس والحمل", "Accepting touch and being held"), O("move", "تقبّل الحركة والتأرجح", "Accepting movement and rocking"), O("sound", "تحمّل الأصوات", "Tolerating sounds"),
-      O("textures", "تقبّل القوامات (طعام وألعاب)", "Accepting textures (food and toys)"), O("calm", "التهدئة الذاتية", "Self-calming"), O("sleep", "انتظام النوم", "Regular sleep")],
-    infant_play: [O("explore", "استكشاف الألعاب", "Exploring toys"), O("cause", "لعب السبب والنتيجة", "Cause-and-effect play"), O("imitate", "تقليد الحركات", "Imitating actions"), O("attention", "الانتباه للعبة", "Attention to a toy")],
+  const INFORMANT = [O("parent", "ولي الأمر", "Parent / guardian"), O("self", "الحالة نفسها", "The client"), O("reports", "تقارير سابقة", "Previous reports"), O("school", "المدرسة / جهة العمل", "School / workplace")];
+  const CONCERNS = [
+    O("motor", "تأخر حركي", "Motor delay"), O("hands", "صعوبة في استخدام اليدين / الكتابة", "Difficulty using the hands / writing"),
+    O("sensory", "صعوبات حسية", "Sensory difficulties"), O("adl", "ضعف الاستقلالية في الحياة اليومية", "Low independence in daily living"),
+    O("attention", "صعوبات الانتباه والتنظيم", "Attention and organization difficulties"), O("feeding", "صعوبات في التغذية / الأكل", "Feeding / eating difficulties"),
+    O("participation", "صعوبات المشاركة في المدرسة / العمل", "Difficulties participating at school / work"),
+  ];
+  const HISTORY = [
+    O("birth", "مضاعفات في الحمل أو الولادة (خداج، نقص أكسجين، حضانة...)", "Pregnancy or birth complications (prematurity, lack of oxygen, incubator...)"),
+    O("milestones", "تأخر في المراحل النمائية (الجلوس، المشي، الكلام)", "Delayed milestones (sitting, walking, talking)"),
+    O("medical", "حالات طبية مزمنة / تشنجات / عمليات / إصابات", "Chronic medical conditions / seizures / surgeries / injuries"),
+    O("senses", "مشكلات في السمع أو البصر", "Hearing or vision problems"),
+    O("meds", "أدوية حالية", "Current medication"),
+    O("services", "خدمات تأهيلية سابقة أو حالية (علاج وظيفي، نطق، طبيعي...)", "Previous or current rehabilitation services (OT, speech, physiotherapy...)"),
+    O("aids", "يستخدم معينات / أجهزة (كرسي متحرك، جبائر، نظارة، سماعة...)", "Uses aids / devices (wheelchair, splints, glasses, hearing aid...)"),
+  ];
+  const DOMAINS = [
+    { id: "gross", title: L("المهارات الحركية الكبرى والتوازن", "Gross motor skills and balance"), short: L("الحركية الكبرى والتوازن", "Gross motor and balance"), rows: [
+      O("head", "التحكم بالرأس والجذع / الجلوس والوقوف حسب العمر", "Head and trunk control / sitting and standing for age"),
+      O("walk", "المشي والتنقل (الجري، الدرج، القفز حسب العمر)", "Walking and moving around (running, stairs, jumping for age)"),
+      O("balance", "التوازن والتناسق الحركي (تعثر أو سقوط متكرر)", "Balance and coordination (frequent tripping or falling)"),
+      O("strength", "قوة العضلات والتحمل (تعب سريع، ارتخاء أو شد عضلي)", "Muscle strength and endurance (tires quickly, low or high tone)"),
+      O("rom", "مدى الحركة في المفاصل / وضعية الجسم", "Joint range of motion / posture")] },
+    { id: "fine", title: L("المهارات الحركية الدقيقة", "Fine motor skills"), short: L("الحركية الدقيقة", "Fine motor"), rows: [
+      O("grasp", "القبض والإفلات (قبضة كاملة، قبضة الملقط)", "Grasp and release (whole-hand grasp, pincer grasp)"),
+      O("bilateral", "التآزر بين اليدين (استخدام اليدين معاً، تثبيت الورقة)", "Bilateral coordination (using both hands together, holding the paper)"),
+      O("tools", "التحكم بالأدوات (المقص، الملعقة، الأزرار، السحاب)", "Tool use (scissors, spoon, buttons, zipper)"),
+      O("pencil", "مسكة القلم والكتابة / الرسم (الوضوح، السرعة، الضغط)", "Pencil grasp and writing / drawing (legibility, speed, pressure)"),
+      O("dominance", "تفضيل يد واحدة / تبادل غير منظم بين اليدين", "Hand preference / unorganized switching between hands")] },
+    { id: "visual", title: L("المهارات البصرية الحركية والإدراك البصري", "Visual-motor and visual-perceptual skills"), short: L("البصرية الحركية والإدراك البصري", "Visual-motor and visual perception"), rows: [
+      O("vmi", "التآزر البصري الحركي (نسخ أشكال، إدخال خرز، رمي ومسك كرة)", "Visual-motor integration (copying shapes, threading beads, throwing and catching a ball)"),
+      O("discrim", "التمييز البصري (مطابقة الأشكال والألوان والصور)", "Visual discrimination (matching shapes, colors and pictures)"),
+      O("spatial", "تركيب الألغاز / المكعبات وإدراك العلاقات المكانية", "Puzzles / blocks and spatial relations"),
+      O("tracking", "تتبع العين والمسح البصري (يفقد مكانه أثناء القراءة / النسخ)", "Eye tracking and visual scanning (loses place while reading / copying)")] },
+    { id: "sensory", title: L("المعالجة الحسية والتنظيم الذاتي", "Sensory processing and self-regulation"), short: L("المعالجة الحسية والتنظيم الذاتي", "Sensory processing and self-regulation"), rows: [
+      O("touch", "اللمس: انزعاج من الملابس / الأوساخ / قص الأظافر أو قلة إحساس بالألم", "Touch: bothered by clothes / mess / nail cutting, or low sensitivity to pain"),
+      O("movement", "الحركة: بحث مفرط عن الحركة أو خوف من الأرجوحة والارتفاعات", "Movement: seeks too much movement or fears swings and heights"),
+      O("sound", "السمع / البصر: انزعاج من الأصوات أو الإضاءة، تشتت سريع", "Hearing / vision: bothered by sounds or light, easily distracted"),
+      O("oral", "الفم والتغذية: انتقائية شديدة في القوام، وضع الأشياء في الفم", "Mouth and feeding: very picky with textures, mouthing objects"),
+      O("calm", "التهدئة الذاتية والانتقال بين الأنشطة (نوبات غضب، صعوبة الاستقرار)", "Self-calming and moving between activities (tantrums, hard to settle)")] },
+    { id: "adl", title: L("أنشطة الحياة اليومية والاستقلالية", "Activities of daily living and independence"), short: L("أنشطة الحياة اليومية والاستقلالية", "Daily living and independence"), rows: [
+      O("eat", "الأكل والشرب (استخدام الأدوات، المضغ والبلع)", "Eating and drinking (using utensils, chewing and swallowing)"),
+      O("dress", "ارتداء وخلع الملابس والحذاء", "Dressing and undressing, shoes"),
+      O("toilet", "استخدام الحمام والنظافة الشخصية (الاستحمام، غسل اليدين، الأسنان)", "Toileting and hygiene (bathing, hand washing, teeth)"),
+      O("sleep", "النوم والروتين اليومي", "Sleep and daily routine"),
+      O("iadl", "للأعمار الأكبر: إدارة المال، تحضير وجبة بسيطة، التنقل في المجتمع", "Older ages: managing money, preparing a simple meal, getting around the community")] },
+    { id: "exec", title: L("الانتباه والوظائف التنفيذية", "Attention and executive functions"), short: L("الانتباه والوظائف التنفيذية", "Attention and executive functions"), rows: [
+      O("sustained", "الانتباه المستمر (مدة البقاء على النشاط مقارنة بالعمر)", "Sustained attention (time on task compared with age)"),
+      O("selective", "الانتباه الانتقائي (تجاهل المشتتات أثناء النشاط)", "Selective attention (ignoring distractions during an activity)"),
+      O("memory", "الذاكرة العاملة (تذكّر وتنفيذ تعليمات متعددة الخطوات)", "Working memory (remembering and following multi-step instructions)"),
+      O("planning", "التخطيط والتسلسل (ترتيب خطوات المهمة)", "Planning and sequencing (ordering the steps of a task)"),
+      O("organizing", "التنظيم (ترتيب الأغراض والمكان وإدارة الوقت)", "Organization (belongings, space and time management)"),
+      O("initiation", "البدء بالمهمة وإكمالها دون تذكير متكرر", "Starting and finishing a task without repeated reminders"),
+      O("flexibility", "المرونة المعرفية (تقبّل التغيير والانتقال بين المهام)", "Cognitive flexibility (accepting change and switching tasks)"),
+      O("impulse", "التحكم في الاندفاعية (انتظار الدور، التفكير قبل التصرف)", "Impulse control (waiting for a turn, thinking before acting)"),
+      O("monitor", "المراقبة الذاتية وحل المشكلات (ملاحظة الخطأ وتصحيحه)", "Self-monitoring and problem solving (noticing and fixing mistakes)"),
+      O("safety", "الوعي بالسلامة وتقدير الخطر", "Safety awareness and judging danger")] },
+    { id: "play", title: L("اللعب والتعلم والعمل والمشاركة الاجتماعية", "Play, learning, work and social participation"), short: L("اللعب والتعلم والعمل والمشاركة", "Play, learning, work and participation"), rows: [
+      O("play", "اللعب المناسب للعمر (استكشافي، بنائي، تخيلي، جماعي)", "Age-appropriate play (exploratory, constructive, pretend, group)"),
+      O("school", "المشاركة في الحضانة / المدرسة أو العمل / التدريب المهني", "Participation in nursery / school or work / vocational training"),
+      O("social", "التفاعل مع الآخرين وتبادل الأدوار", "Interacting with others and turn-taking"),
+      O("behavior", "السلوك بما يؤثر على المشاركة (عدم الالتزام بالقواعد، عدوانية)", "Behavior that affects participation (not following rules, aggression)")] },
+    { id: "emotion", title: L("الجانب الانفعالي والمشاعر", "Emotional aspect and feelings"), short: L("الجانب الانفعالي والمشاعر", "Emotions and feelings"), rows: [
+      O("express", "التعبير عن المشاعر بطريقة مناسبة (الفرح، الحزن، الغضب)", "Expressing feelings appropriately (happiness, sadness, anger)"),
+      O("empathy", "التعرف على مشاعر الآخرين والتعاطف معهم", "Recognizing others' feelings and empathy"),
+      O("anger", "التحكم في الغضب والإحباط (نوبات غضب أو بكاء متكرر / شديد)", "Managing anger and frustration (frequent / intense tantrums or crying)"),
+      O("anxiety", "القلق أو الخوف الزائد (من المواقف الجديدة، الانفصال عن الأهل)", "Excessive worry or fear (new situations, separation from parents)"),
+      O("confidence", "الثقة بالنفس وتقبّل الخطأ (انسحاب، تجنّب المهام الصعبة)", "Self-confidence and accepting mistakes (withdrawing, avoiding hard tasks)"),
+      O("mood", "المزاج العام (حزن أو انسحاب ملحوظ، تقلّب في المزاج)", "General mood (noticeable sadness or withdrawal, mood swings)")] },
+  ];
+  const NEEDS = [
+    O("seating", "وضعية جلوس مُعدَّلة", "Adapted seating"), O("utensils", "معينات للأكل / الكتابة", "Eating / writing aids"), O("splints", "جبائر", "Splints"),
+    O("mobility", "كرسي متحرك / مشاية", "Wheelchair / walker"), O("env", "تعديلات بيئية", "Environmental adaptations"), O("none", "لا يحتاج حالياً", "Not needed at the moment"),
+  ];
+  const DECISION = [
+    O("needs", "يحتاج خدمة العلاج الوظيفي", "Needs occupational therapy", { note: L("صعوبة في أحد المجالات أو أكثر، أو صعوبة تؤثر على الاستقلالية أو التغذية أو السلامة.", "Difficulty in one or more areas, or a difficulty that affects independence, feeding or safety.") }),
+    O("follow", "متابعة وإعادة تقييم", "Follow-up and re-assessment", { note: L("صعوبة في مجال واحد لا تؤثر على الاستقلالية أو السلامة: إرشادات منزلية وإعادة التقييم فيما بعد.", "Difficulty in one area that does not affect independence or safety: home guidance and re-assessment later.") }),
+    O("not", "لا يحتاج حالياً", "Not needed at the moment", { note: L("لا توجد صعوبات؛ الأداء مناسب للعمر.", "No difficulties; performance is appropriate for age.") }),
+  ];
+  const TESTS = [
+    O("bayley", "Bayley (النمو الشامل – الرضع والصغار)", "Bayley (overall development – infants and toddlers)"),
+    O("vmi", "Beery VMI (التآزر البصري الحركي)", "Beery VMI (visual-motor integration)"),
+    O("bot", "BOT-2 (الكفاءة الحركية)", "BOT-2 (motor proficiency)"),
+    O("sfa", "SFA (الأداء الوظيفي في المدرسة)", "SFA (school function)"),
+    O("easi", "EASI (التكامل الحسي – أيرس)", "EASI (Ayres sensory integration)"),
+    O("sp2", "Sensory Profile 2 (المعالجة الحسية)", "Sensory Profile 2 (sensory processing)"),
+    O("pdms2", "PDMS-2 (المهارات الحركية)", "PDMS-2 (motor skills)"),
+  ];
+  const REFER = [
+    O("slp", "النطق واللغة", "Speech and language"), O("sped", "التربية الخاصة", "Special education"), O("pt", "العلاج الطبيعي", "Physiotherapy"),
+    O("psych", "النفسي / السلوكي", "Psychology / behavior"), O("doctor", "طبيب / فحص سمع أو بصر", "Doctor / hearing or vision check"),
+  ];
 
-    preschool_gross: [O("balance", "التوازن", "Balance"), O("jump", "القفز بالقدمين", "Jumping with both feet"), O("stairs", "صعود الدرج ونزوله", "Stairs up and down"),
-      O("ball", "رمي الكرة والتقاطها", "Throwing and catching a ball"), O("climb", "التسلق", "Climbing"), O("run", "الركض", "Running")],
-    preschool_fine: [O("pincer", "القبضة الكماشية", "Pincer grasp"), O("grasp", "مسك القلم", "Holding a pencil"), O("beads", "نظم الخرز", "Bead stringing"), O("blocks", "بناء الأبراج بالمكعبات", "Building block towers"),
-      O("scissors", "القص بالمقص", "Scissor cutting"), O("lines", "تتبّع الخطوط", "Tracing lines"), O("shapes", "نسخ الأشكال", "Copying shapes"), O("two_hands", "استخدام اليدين معاً", "Using both hands together")],
-    preschool_percept: [O("match", "المطابقة والتصنيف", "Matching and sorting"), O("puzzles", "تركيب الألغاز", "Puzzles"), O("block_design", "نسخ التصاميم بالمكعبات", "Copying block designs"),
-      O("commands", "تنفيذ الأوامر البسيطة", "Following simple commands"), O("play", "اللعب الوظيفي", "Functional play")],
-    preschool_selfcare: [O("spoon", "الأكل بالملعقة", "Eating with a spoon"), O("cup", "الشرب من الكوب", "Drinking from a cup"), O("undress", "خلع الملابس", "Undressing"),
-      O("toilet", "استخدام الحمّام", "Toileting"), O("hands", "غسل اليدين", "Hand washing")],
-    preschool_sensory: [O("tactile", "الاستجابة للمس والقوامات", "Response to touch and textures"), O("vestibular", "الاستجابة للحركة والأرجوحة", "Response to movement and swinging"),
-      O("auditory", "تحمّل الأصوات", "Tolerating sounds"), O("seeking", "سلوكيات البحث الحسي", "Sensory-seeking behaviors"), O("regulation", "التنظيم والتهدئة", "Regulation and calming")],
-
-    school_motor: [O("balance", "التوازن والتآزر", "Balance and coordination"), O("posture", "وضعية الجلوس على المقعد", "Sitting posture at the desk"), O("endurance", "التحمّل الحركي", "Motor endurance"),
-      O("ball", "مهارات الكرة", "Ball skills"), O("planning", "التخطيط الحركي", "Motor planning")],
-    school_handwriting: [O("grasp", "القبضة على القلم", "Pencil grasp"), O("legibility", "وضوح الخط", "Handwriting legibility"), O("spacing", "المسافات وحجم الحروف", "Spacing and letter size"),
-      O("speed", "سرعة الكتابة", "Writing speed"), O("copying", "النسخ من السبورة أو الكتاب", "Copying from board or book"), O("scissors", "القص بالمقص", "Scissor cutting")],
-    school_percept: [O("visual", "الإدراك البصري", "Visual perception"), O("vmi", "التآزر البصري الحركي", "Visual-motor integration"), O("organize", "تنظيم الأدوات والمهام", "Organizing materials and tasks"),
-      O("attention", "الانتباه للمهمة", "Attention to task"), O("sequence", "اتباع خطوات المهمة", "Following task steps")],
-    school_selfcare: [O("dress", "اللبس والخلع", "Dressing and undressing"), O("buttons", "الأزرار والسحّاب وأربطة الحذاء", "Buttons, zippers and shoelaces"), O("eating", "الأكل بالأدوات", "Eating with utensils"),
-      O("hygiene", "النظافة الشخصية", "Personal hygiene")],
-    school_sensory: [O("tactile", "الاستجابة اللمسية", "Tactile responses"), O("movement", "الاستجابة للحركة", "Movement responses"), O("auditory", "تحمّل الضجيج", "Tolerating noise"),
-      O("regulation", "التنظيم الذاتي في الصف", "Self-regulation in class")],
-
-    teen_motor: [O("coordination", "التآزر الحركي", "Motor coordination"), O("handwriting", "الكتابة اليدوية والطباعة", "Handwriting and typing"), O("endurance", "التحمّل", "Endurance")],
-    teen_adl: [O("selfcare", "العناية الذاتية المستقلة", "Independent self-care"), O("organize", "التنظيم وإدارة الوقت", "Organization and time management"),
-      O("household", "المهام المنزلية البسيطة", "Simple household tasks"), O("community", "المهارات المجتمعية (التسوق، المواصلات)", "Community skills (shopping, transport)")],
-    teen_sensory: [O("regulation", "التنظيم الذاتي", "Self-regulation"), O("sensory", "الاستجابات الحسية", "Sensory responses"), O("social", "المشاركة في الأنشطة مع الأقران", "Participation with peers")],
-
-    adult_upper: [O("rom", "المدى الحركي للطرف العلوي", "Upper-limb range of motion"), O("strength", "قوة القبضة والذراع", "Grip and arm strength"), O("fine", "المهارات الدقيقة لليد", "Hand dexterity"),
-      O("coord", "التآزر الحركي", "Motor coordination"), O("balance", "التوازن والتنقل", "Balance and mobility")],
-    adult_adl: [O("feeding", "الأكل", "Feeding"), O("dressing", "اللبس", "Dressing"), O("bathing", "الاستحمام", "Bathing"), O("toilet", "استخدام الحمّام", "Toileting"),
-      O("transfers", "الانتقال (السرير، الكرسي)", "Transfers (bed, chair)"), O("iadl", "الأنشطة اليومية الأدواتية (الطبخ، الأموال، الأدوية)", "Instrumental activities (cooking, money, medication)")],
-    adult_cog: [O("orient", "الانتباه والتوجّه", "Attention and orientation"), O("memory", "الذاكرة", "Memory"), O("safety", "الوعي بالسلامة", "Safety awareness"), O("problem", "حل المشكلات اليومية", "Everyday problem solving")],
+  const domainState = (d, dom) => {
+    const m = d["a_" + dom.id] || {};
+    const vals = dom.rows.map((r) => (m[r.v] || {}).s);
+    return vals.includes("yes") ? "yes" : vals.includes("no") ? "no" : "";
   };
-
-  // Rating scale for school-age, teens and adults: adequate / mild difficulty / clear difficulty
-  const RA = [O("shown", "مناسب", "Adequate"), O("emerging", "صعوبة بسيطة", "Mild difficulty"), O("not", "صعوبة واضحة", "Clear difficulty"), NA];
-
-  const GROUPS = [
-    { v: "infant", ar: "رضّع ودارجون (0 – سنتين)", en: "Infants and toddlers (0–2 years)", scale: "dev", aud: "young", parts: [
-      { id: "motor", title: L("المراحل الحركية والتوتر العضلي", "Motor milestones and muscle tone"), singles: [] },
-      { id: "fine", title: L("المهارات اليدوية المبكرة", "Early hand skills"), singles: [] },
-      { id: "sensory", title: L("المعالجة الحسية والتنظيم", "Sensory processing and regulation"), singles: ["feedmode"] },
-      { id: "play", title: L("اللعب والانتباه", "Play and attention"), singles: [] },
-    ] },
-    { v: "preschool", ar: "ما قبل المدرسة (2 – 5 سنوات)", en: "Preschool (2–5 years)", scale: "dev", aud: "young", parts: [
-      { id: "gross", title: L("المهارات الحركية الكبرى", "Gross motor skills"), singles: ["attn2"] },
-      { id: "fine", title: L("المهارات الحركية الدقيقة وما قبل الكتابة", "Fine motor and pre-writing skills"), singles: ["hand"] },
-      { id: "percept", title: L("المهارات الإدراكية واللعب", "Perceptual skills and play"), singles: [] },
-      { id: "selfcare", title: L("مهارات العناية الذاتية", "Self-care skills"), singles: [] },
-      { id: "sensory", title: L("المعالجة الحسية", "Sensory processing"), singles: [] },
-    ] },
-    { v: "school", ar: "سن المدرسة (6 – 12 سنة)", en: "School age (6–12 years)", scale: "ab", aud: "school", parts: [
-      { id: "motor", title: L("المهارات الحركية والجلوس", "Motor skills and sitting"), singles: ["attn2"] },
-      { id: "handwriting", title: L("الكتابة اليدوية والمهارات الدقيقة", "Handwriting and fine motor skills"), singles: ["hand"] },
-      { id: "percept", title: L("الإدراك البصري والتنظيم", "Visual perception and organization"), singles: [] },
-      { id: "selfcare", title: L("العناية الذاتية", "Self-care"), singles: [] },
-      { id: "sensory", title: L("المعالجة الحسية والتنظيم الذاتي", "Sensory processing and self-regulation"), singles: [] },
-    ] },
-    { v: "teen", ar: "مراهقون (13 – 17 سنة)", en: "Adolescents (13–17 years)", scale: "ab", aud: "school", parts: [
-      { id: "motor", title: L("المهارات الحركية والكتابة", "Motor skills and writing"), singles: [] },
-      { id: "adl", title: L("الاستقلالية في الأنشطة اليومية", "Independence in daily activities"), singles: [] },
-      { id: "sensory", title: L("التنظيم الذاتي والمشاركة", "Self-regulation and participation"), singles: [] },
-    ] },
-    { v: "adult", ar: "بالغون وكبار السن (18 سنة فأكثر)", en: "Adults and older adults (18+ years)", scale: "ab", aud: "adult", parts: [
-      { id: "upper", title: L("الطرف العلوي والتنقل", "Upper limb and mobility"), singles: [] },
-      { id: "adl", title: L("أنشطة الحياة اليومية", "Activities of daily living"), singles: [] },
-      { id: "cog", title: L("الوظائف المعرفية والسلامة", "Cognition and safety"), singles: [] },
-    ] },
-  ];
-  const AGE_OPTS = GROUPS.map((g) => O(g.v, g.ar, g.en));
-  const groupOf = (v) => GROUPS.find((g) => g.v === v);
-  const grpOf = (d) => d.age_group || "";
-  const groupForMonths = (m) => (m == null ? "" : m < 24 ? "infant" : m < 72 ? "preschool" : m < 156 ? "school" : m < 216 ? "teen" : "adult");
-  // field ids are always prefixed by the age group ("preschool_fine", "school_hand"…)
-  const fid = (g, id) => g + "_" + id;
-  const rowsOf = (g, id) => SK2[g + "_" + id];
-
-  const matrixField = (g, p) => {
-    const rows = rowsOf(g.v, p.id);
-    return p.okBad
-      ? { id: fid(g.v, p.id), type: "matrix", tone: true, label: L("قيّم كل جانب: سليم أو غير سليم، ولو غير سليم اكتب ملاحظتك (لم تُقيَّم = لا يظهر في التقرير)", "Rate each area: typical or atypical; for atypical, write your note (not rated = left out of the report)"),
-          rows, groups: [{ key: "s", options: OK3 }], noteWhen: "bad", notePlaceholder: L("اكتب ما لاحظته…", "Describe what you observed…") }
-      : { id: fid(g.v, p.id), type: "matrix", tone: true, label: g.scale === "dev" ? L("قيّم كل مهارة (لم تُقيَّم = لا تظهر في التقرير)", "Rate each skill (not rated = left out of the report)")
-          : L("قيّم كل جانب: مناسب، صعوبة بسيطة، أو صعوبة واضحة (لم تُقيَّم = لا يظهر في التقرير)", "Rate each area: adequate, mild difficulty or clear difficulty (not rated = left out of the report)"),
-          rows, groups: [{ key: "s", options: g.scale === "dev" ? R4 : RA }] };
-  };
-  const singleField = (g, k) => ({ id: fid(g.v, k), type: "single", label: Q[k].label, options: Q[k].options });
-  const noteField = (g, p) => ({ id: fid(g.v, p.id) + "_note", type: "textarea", label: L("ملاحظة الأخصائي لهذا القسم (اختياري — تظهر كما هي)", "Therapist note for this section (optional, shown as written)") });
-
-  const ATTEND = [O("mother", "الأم", "Mother"), O("father", "الأب", "Father"), O("parents", "الوالدان", "Both parents"), O("spouse", "الزوج / الزوجة", "Spouse"),
-    O("son", "الابن / الابنة", "Son / daughter"), O("companion", "مرافق", "Companion"), O("alone", "بدون مرافق", "None (attended alone)")];
-  const FREQ = [O("1", "جلسة", "1 session"), O("2", "جلستان", "2 sessions"), O("3", "ثلاث", "3 sessions")];
-  const FREQ_TXT = { "1": L("جلسة واحدة", "one session"), "2": L("جلستين", "two sessions"), "3": L("ثلاث جلسات", "three sessions") };
-  const R_COMP = O("comp", "إجراء تقييم علاج وظيفي شامل خلال الجلسات القادمة", "A comprehensive occupational therapy evaluation in the coming sessions");
-  const R_THER = O("therapy", "البدء بجلسات العلاج الوظيفي (حدّد العدد أسبوعياً)", "Starting occupational therapy sessions (choose how many per week)");
-  const R_OBS = O("obs", "جلسات ملاحظة إضافية لاستكمال الصورة", "Additional observation sessions to complete the picture");
-  const R_SLP = O("slp", "استشارة أخصائي النطق واللغة", "A consultation with a speech-language pathologist");
-  const R_PT = O("pt", "استشارة أخصائي العلاج الطبيعي", "A consultation with a physiotherapist");
-  const RECS = [
-    R_COMP, R_THER, R_OBS,
-    O("home", "تطبيق برنامج منزلي بسيط للمهارات الحركية بالتعاون مع الأخصائي", "A simple home program for motor skills in partnership with the therapist"),
-    O("sensory_diet", "تطبيق أنشطة حسية يومية مناسبة (حمية حسية)", "Daily sensory activities (sensory diet)"),
-    O("screen", "تقليل وقت الشاشات واستبداله باللعب الحركي", "Less screen time, replaced with active play"),
-    R_SLP, R_PT,
-    O("dev", "تقييم نمائي/نفسي شامل للاطمئنان", "A comprehensive developmental/psychological assessment for reassurance"),
-    O("ped", "مراجعة طبيب الأطفال لمتابعة النمو العام", "A visit to the pediatrician to follow general development"),
-  ];
-  const RECS_SC = [
-    R_COMP, R_THER, R_OBS,
-    O("home", "تمارين منزلية قصيرة للكتابة والمهارات الدقيقة", "Short home practice for handwriting and fine motor skills"),
-    O("school", "التواصل مع المدرسة لتكييف الجلوس والكتابة داخل الصف", "Contact with the school to adapt seating and writing in class"),
-    O("adaptive", "استخدام أدوات معدّلة (قبضة قلم، ورق مسطّر بارز، مقص تدريبي)", "Adapted tools (pencil grip, raised-line paper, training scissors)"),
-    O("sensory_diet", "استراتيجيات تنظيم حسي في المنزل والمدرسة", "Sensory regulation strategies at home and school"),
-    R_SLP, R_PT,
-    O("vision", "فحص نظر للاطمئنان", "A vision check for reassurance"),
-  ];
-  const RECS_AD = [
-    R_COMP, R_THER,
-    O("home", "برنامج تمارين منزلية للطرف العلوي", "A home exercise program for the upper limb"),
-    O("adl", "تدريب على أنشطة الحياة اليومية مع أدوات مساعدة مناسبة", "ADL training with suitable assistive devices"),
-    O("home_mod", "تقييم البيئة المنزلية وتعديلها للسلامة", "Home environment assessment and modifications for safety"),
-    O("family", "إرشاد الأسرة حول المساعدة الآمنة في الأنشطة اليومية", "Family guidance on safe assistance with daily activities"),
-    R_PT,
-    O("neuro", "مراجعة طبيب الأعصاب", "A neurology visit"),
-    O("ortho", "مراجعة طبيب العظام", "An orthopedics visit"),
-  ];
-  const RECS_BY = { young: ["recs", RECS], school: ["recs_sc", RECS_SC], adult: ["recs_ad", RECS_AD] };
-  const audOf = (d) => (groupOf(grpOf(d)) || {}).aud;
-  const recsField = (aud) => { const [id, opts] = RECS_BY[aud]; return { id, type: "multi", label: L("اختر التوصيات المناسبة", "Choose the recommendations that fit"), options: opts, show: (d) => audOf(d) === aud }; };
-
-  const AR_MONTHS = ["يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"];
-  const EN_MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
-  const longDate = (iso, ar) => { iso = d10(iso); if (!iso) return ""; const [y, m, d] = iso.split("-").map(Number); return ar ? `${d} ${AR_MONTHS[m - 1]} ${y}` : `${d} ${EN_MONTHS[m - 1]} ${y}`; };
-
-  // age rounded the way people say it: "3 سنوات ونصف تقريباً", "18 شهراً تقريباً" (adults: whole years)
-  function approxAge(dob, at, ar) {
-    const p = window.FC.ageParts(dob, at); if (!p) return "";
-    if (p.total < 24) return ar ? `${p.total} ${p.total === 1 ? "شهر" : p.total === 2 ? "شهران" : p.total <= 10 ? "أشهر" : "شهراً"} تقريباً` : `about ${p.total} months`;
-    let y = p.y, half = false;
-    if (y < 18) { if (p.m >= 9) y++; else if (p.m >= 3) half = true; }
-    if (!ar) return `about ${y}${half ? "½" : ""} years`;
-    const yw = y === 1 ? "سنة" : y === 2 ? "سنتان" : y <= 10 ? `${y} سنوات` : `${y} سنة`;
-    return `${yw}${half ? " ونصف" : ""} تقريباً`;
-  }
-
-  // the report's wording for each audience
-  const TXT = {
-    young: {
-      intro: L("الأهل الكرام، نشكركم على ثقتكم وعلى حضوركم مع {طفلكم|طفلتكم} {N}. يقدّم هذا التقرير انطباعاً أولياً عمّا لاحظناه خلال الجلسة الأولى، وهو ليس تقييماً نهائياً ولا تشخيصاً. ومن الطبيعي أن {يُظهر|تُظهر} {الطفل|الطفلة} جزءاً من {مهاراته|مهاراتها} فقط في اللقاء الأول، لأن المكان والأشخاص جديدون {عليه|عليها}.",
-        "Dear parents, thank you for your trust and for coming with {N}. This report shares our first impressions from the first session; it is not a final assessment or a diagnosis. It is natural for a child to show only part of {his|her} skills at a first meeting, because the place and the people are new to {him|her}."),
-      close: L("دوركم أساسي في رحلة {طفلكم|طفلتكم}، وتعاونكم معنا في المنزل يصنع فرقاً حقيقياً. نسعد بالإجابة عن أي استفسار في أي وقت.",
-        "Your role is central to {his|her} journey, and working together at home makes a real difference. We are happy to answer any question at any time."),
-    },
-    school: {
-      intro: L("الأهل الكرام، نشكركم على ثقتكم وعلى حضوركم مع {ابنكم|ابنتكم} {N}. يقدّم هذا التقرير انطباعاً أولياً عمّا لاحظناه خلال الجلسة الأولى، وهو ليس تقييماً نهائياً ولا تشخيصاً، وتكتمل الصورة بالتقييم الشامل وبملاحظاتكم وملاحظات المدرسة.",
-        "Dear parents, thank you for your trust and for coming with {N}. This report shares our first impressions from the first session; it is not a final assessment or a diagnosis. The full picture comes with the comprehensive assessment and with your observations and the school's."),
-      close: L("تعاونكم معنا في المنزل، والتنسيق مع المدرسة، يصنعان فرقاً حقيقياً في تقدّم {ابنكم|ابنتكم}. نسعد بالإجابة عن أي استفسار في أي وقت.",
-        "Working together at home, and coordinating with the school, makes a real difference to {his|her} progress. We are happy to answer any question at any time."),
-    },
-    adult: {
-      intro: L("{السيد|السيدة} {N}، نشكرك على ثقتك وحضورك. يقدّم هذا التقرير انطباعاً أولياً عمّا لاحظناه خلال الجلسة الأولى، وهو ليس تقييماً نهائياً ولا تشخيصاً، وتكتمل الصورة بالتقييم الشامل وبالمعلومات الطبية المتوفرة.",
-        "Dear {N}, thank you for your trust and for coming in. This report shares our first impressions from the first session; it is not a final assessment or a diagnosis. The full picture comes with the comprehensive assessment and the available medical information."),
-      close: L("مشاركتك ومشاركة أسرتك أساسية في خطة العلاج، والتمارين اليومية تصنع فرقاً حقيقياً. نسعد بالإجابة عن أي استفسار في أي وقت.",
-        "Your involvement, and your family's, is central to the therapy plan, and daily practice makes a real difference. We are happy to answer any question at any time."),
-    },
-  };
+  const cellOf = (s, lang) => (s === "yes" ? (lang === "ar" ? "نعم" : "Yes") : s === "no" ? (lang === "ar" ? "لا" : "No") : "—");
+  const clean = (t) => String(t || "").replace(/\|/g, "/").replace(/\s*\n+\s*/g, " ").trim();
 
   const form = {
     kind: "scanning",
     noNextDue: true,
-    dateLabel: L("تاريخ الجلسة", "Session date"),
+    dateLabel: L("تاريخ التقييم", "Assessment date"),
     sections: [
-      { id: "session", title: L("بيانات الجلسة", "Session details"), fields: [
-        { id: "age_group", type: "single", label: L("الفئة العمرية (تُختار تلقائياً من تاريخ الميلاد — غيّرها إذا لزم)", "Age group (picked from the date of birth; change it if needed)"), options: AGE_OPTS },
-        { id: "attendees", type: "single", label: L("الحضور / المرافق", "Attending / companion"), options: ATTEND },
-        { id: "age_approx", type: "text", label: L("العمر التقريبي (يُحسب تلقائياً من تاريخ الميلاد — اكتبه هنا فقط إذا تاريخ الميلاد غير معروف)", "Approximate age (calculated from the date of birth; type it only if the date of birth is unknown)") },
-        { id: "reason", type: "textarea", label: L("سبب الزيارة كما ذُكر في الجلسة", "Reason for the visit, as described in the session") },
+      { id: "basic", title: L("أولاً: البيانات الأساسية", "1. Basic data"), fields: [
+        { id: "age_group", type: "single", label: L("الفئة العمرية (تُختار تلقائياً من تاريخ الميلاد)", "Age group (picked from the date of birth)"), options: AGE_GROUPS },
+        { id: "dx", type: "text", label: L("التشخيص (إن وجد) — فارغ = تشخيص ملف الطفل", "Diagnosis (if any) — empty = the diagnosis in the child's file") },
+        { id: "referred_by", type: "text", label: L("جهة التحويل", "Referred by") },
+        { id: "informant", type: "multi", label: L("مصدر المعلومات", "Source of information"), options: INFORMANT },
+        { id: "informant_other", type: "text", label: L("مصدر آخر", "Other source") },
       ] },
-      ...GROUPS.flatMap((g) => g.parts.map((p) => ({ id: "p_" + fid(g.v, p.id), title: p.title, show: (d) => grpOf(d) === g.v,
-        fields: [matrixField(g, p), ...p.singles.map((k) => singleField(g, k)), noteField(g, p)] }))),
-      { id: "recs", title: L("التوصيات الأولية", "Initial recommendations"), show: (d) => !!groupOf(grpOf(d)), fields: [
-        recsField("young"), recsField("school"), recsField("adult"),
-        { id: "freq", type: "single", label: L("عدد جلسات العلاج أسبوعياً", "Therapy sessions per week"), options: FREQ, show: (d) => { const f = RECS_BY[audOf(d)]; return !!f && (d[f[0]] || []).includes("therapy"); } },
-        { id: "recs_extra", type: "textarea", label: L("توصيات أو ملاحظات إضافية (اختياري)", "Additional recommendations or notes (optional)") },
+      { id: "reason", title: L("ثانياً: سبب التحويل والمخاوف الرئيسية", "2. Reason for referral and main concerns"), fields: [
+        { id: "concerns", type: "multi", label: L("المخاوف الرئيسية", "Main concerns"), options: CONCERNS },
+        { id: "concerns_other", type: "text", label: L("أخرى", "Other") },
+        { id: "complaint", type: "textarea", label: L("وصف المشكلة كما يذكرها ولي الأمر / الحالة", "The problem as described by the parent / client") },
+      ] },
+      { id: "history", title: L("ثالثاً: التاريخ التطوري والطبي", "3. Developmental and medical history"), fields: [
+        { id: "history", type: "matrix", label: L("نعم / لا — والتفاصيل بخانة الملاحظات (اختياري)", "Yes / no — details in the notes box (optional)"), rows: HISTORY, groups: [{ key: "s", options: YN }] },
+      ] },
+      ...DOMAINS.map((dom, i) => ({ id: "a_" + dom.id, title: L(`رابعاً (${i + 1}): ${dom.title.ar}`, `4.${i + 1} ${dom.title.en}`), fields: [
+        { id: "a_" + dom.id, type: "matrix", label: L("توجد صعوبة؟ نعم = توجد صعوبة · لا = الأداء مناسب · — = غير مناسب للعمر / لم يُقيّم", "Difficulty? Yes = there is a difficulty · No = performance is adequate · — = not suitable for the age / not assessed"),
+          rows: dom.rows, groups: [{ key: "s", options: YN }] },
+        ...(i === 0 ? Object.keys(REF).map((k) => ({ id: "ref_" + k, type: "note", label: L("المتوقع لهذا العمر: " + REF[k].ar, "Expected at this age: " + REF[k].en), show: (d) => d.age_group === k })) : []),
+      ] })),
+      { id: "env", title: L("خامساً: البيئة والمعينات", "5. Environment and aids"), fields: [
+        { id: "needs", type: "multi", label: L("يحتاج إلى", "Needs"), options: NEEDS },
+        { id: "needs_notes", type: "text", label: L("ملاحظات", "Notes") },
+      ] },
+      { id: "summary", title: L("سادساً: ملخص النتائج", "6. Summary of findings"), fields: [
+        { id: "sum_note_hint", type: "note", label: L("«توجد صعوبة في المجال؟» بتنحسب لحالها من البنود: أي «نعم» بالمجال = نعم.", "\"Difficulty in the area?\" is worked out from the items: any \"Yes\" in the area = Yes.") },
+        ...DOMAINS.map((dom) => ({ id: "sum_" + dom.id, type: "text", label: L(`ملاحظات: ${dom.short.ar}`, `Notes: ${dom.short.en}`) })),
+        { id: "strengths", type: "list", label: L("نقاط القوة لدى الحالة (سطر لكل نقطة)", "Strengths (one per line)") },
+      ] },
+      { id: "decision", title: L("سابعاً: القرار", "7. Decision"), fields: [
+        { id: "decision", type: "single", label: L("القرار (فارغ = حسب عدد المجالات اللي فيها صعوبة)", "Decision (empty = by the number of areas with a difficulty)"), options: DECISION },
+        { id: "tests", type: "multi", label: L("تقييم مقنن مقترح (عند الحاجة)", "Suggested standardized assessment (if needed)"), options: TESTS },
+        { id: "refer", type: "multi", label: L("تحويل لخدمات أخرى", "Referral to other services"), options: REFER },
+        { id: "notes", type: "textarea", label: L("ملاحظات إضافية", "Additional notes") },
       ] },
     ],
 
     defaults(pc) {
-      const d = { age_group: groupForMonths(pc && pc.months), recs: [], recs_sc: [], recs_ad: [], freq: "2" };
-      GROUPS.forEach((g) => g.parts.forEach((p) => {
-        const k = fid(g.v, p.id); d[k] = {}; rowsOf(g.v, p.id).forEach((r) => { d[k][r.v] = { s: "na" }; });
-        p.singles.forEach((s) => { d[fid(g.v, s)] = "na"; });
-      }));
+      const d = { age_group: groupFor(pc && pc.months), informant: ["parent"], concerns: [], needs: [], tests: [], refer: [], history: {} };
+      HISTORY.forEach((r) => { d.history[r.v] = { s: "na" }; });
+      DOMAINS.forEach((dom) => { const k = "a_" + dom.id; d[k] = {}; dom.rows.forEach((r) => { d[k][r.v] = { s: "na" }; }); });
       return d;
     },
 
     generate(d, ctx) {
-      const lang = ctx.lang, ar = lang === "ar", pc = ctx.pc, G = (s) => gx(s, pc), T = (o) => G(o[lang] || o.ar);
-      const g = groupOf(grpOf(d));
-      if (!g) return ar ? "اختر الفئة العمرية أولاً (قسم «بيانات الجلسة»)، ثم أنشئ التقرير." : "Choose the age group first (Session details), then create the report.";
-      const aud = g.aud, tx = TXT[aud];
-      const approx = approxAge(ctx.patient.dob, ctx.reportDate, ar) || String(d.age_approx || "").trim();
-      const att = ATTEND.find((o) => o.v === d.attendees);
-      const out = ["# " + (ar ? "تقرير الملاحظة الأولية" : "Initial Scanning Report")];
-      if (ctx.centerFull) out.push("^^ " + ctx.centerFull);
-      out.push("^^ " + (ar ? window.FC.DEPT.dept_ar : window.FC.DEPT.dept_en), "", "::info4");
-      const dob = ctx.patient.dob ? window.FC.dmy(ctx.patient.dob) : "—";
-      if (ar) out.push(`الاسم: ${pc.full}`, `رقم الملف: ${ctx.patient.file_no || ""}`, `تاريخ الميلاد: ${dob}`, `العمر التقريبي: ${approx}`,
-        `تاريخ الجلسة: ${longDate(ctx.reportDate, true)}`, `الأخصائي/ة: ${ctx.therapistName || ""}`, `الفئة العمرية: ${g.ar}`, `${aud === "young" ? `الحضور مع ${pc.female ? "الطفلة" : "الطفل"}` : "المرافق"}: ${att ? att.ar : ""}`);
-      else out.push(`Name: ${pc.full}`, `File no.: ${ctx.patient.file_no || ""}`, `Date of birth: ${dob}`, `Approximate age: ${approx}`,
-        `Session date: ${longDate(ctx.reportDate, false)}`, `Therapist: ${ctx.therapistName || ""}`, `Age group: ${g.en}`, `${aud === "young" ? "Attending with the child" : "Companion"}: ${att ? att.en : ""}`);
+      const lang = ctx.lang, ar = lang === "ar", pc = ctx.pc, p = ctx.patient, G = (s) => gx(s, pc);
+      const sep = ar ? "، " : ", ";
+      const out = ["# " + (ar ? "التقييم الأولي — العلاج الوظيفي" : "Initial Assessment — Occupational Therapy")];
 
-      out.push("", "::box", T(tx.intro));
+      // 1. basic data
+      out.push("## " + (ar ? "أولاً: البيانات الأساسية" : "1. Basic Data"), "::info2");
+      const gender = ar ? (pc.female ? "أنثى" : "ذكر") : (pc.female ? "Female" : "Male");
+      const dx = String(d.dx || "").trim() || (ar ? p.diagnosis || "" : "");
+      const inf = lblMany(INFORMANT, d.informant, lang, pc).concat(String(d.informant_other || "").trim() ? [d.informant_other.trim()] : []);
+      if (ar) out.push(`الاسم: ${pc.full}`, `رقم الملف: ${p.file_no || ""}`, `تاريخ الميلاد: ${dmy(p.dob)}`, `تاريخ التقييم: ${dmy(ctx.reportDate)}`,
+        `العمر الزمني: ${pc.age}`, `الجنس: ${gender}`, `الجنسية: ${nationality(p.nationality, "ar")}`, ...window.FC.langLine(p, "ar"),
+        `التشخيص: ${dx || "لا يوجد"}`, `جهة التحويل: ${d.referred_by || ""}`, `مصدر المعلومات: ${inf.join(sep)}`, `الفئة العمرية: ${lbl(AGE_GROUPS, d.age_group, lang, pc)}`);
+      else out.push(`Name: ${pc.full}`, `File no.: ${p.file_no || ""}`, `Date of birth: ${dmy(p.dob)}`, `Assessment date: ${dmy(ctx.reportDate)}`,
+        `Chronological age: ${pc.age}`, `Gender: ${gender}`, `Nationality: ${nationality(p.nationality, "en")}`, ...window.FC.langLine(p, "en"),
+        `Diagnosis: ${dx || "None"}`, `Referred by: ${d.referred_by || ""}`, `Source of information: ${inf.join(sep)}`, `Age group: ${lbl(AGE_GROUPS, d.age_group, lang, pc)}`);
 
-      const reason = String(d.reason || "").trim();
-      if (reason) out.push("", "## " + (ar ? "سبب الزيارة" : "Reason for the visit"), ...lines(reason));
-
-      const dev = g.scale === "dev";
-      const H = dev
-        ? { g: L("مهارات لاحظناها بوضوح:", "Skills we clearly observed:"), a: L("مهارات بدأت بالظهور ونعمل على تعزيزها:", "Skills that are starting to appear, which we will build on:"),
-            b: L("مهارات لم تظهر خلال هذه الجلسة، وسنتابع ملاحظتها لاحقاً:", "Skills we did not see in this session, which we will keep observing:") }
-        : { g: L("جوانب بدت مناسبة:", "Areas that appeared adequate:"), a: L("جوانب فيها صعوبة بسيطة:", "Areas with mild difficulty:"),
-            b: L("جوانب فيها صعوبة واضحة، وسنتعمّق في تقييمها:", "Areas with clear difficulty, which we will assess in more depth:") };
-      let anyNot = false, anyDiff = false, n = 0;
-      g.parts.forEach((p) => {
-        const key = fid(g.v, p.id), rows = rowsOf(g.v, p.id), m = d[key] || {};
-        // each item with the therapist's note when one was written (required for anything not positive)
-        const withNote = (r) => { const nt = G(String((m[r.v] || {}).note || "").trim().replace(/[.،]\s*$/, "")); return T(r) + (nt ? ": " + nt : ""); };
-        const by = (s) => rows.filter((r) => (m[r.v] || {}).s === s).map(withNote);
-        let shown = by("shown"), emerging = by("emerging"), not = by("not"), follow = [];
-        if (p.okBad) {
-          // typical areas -> green list; atypical areas -> "we will follow" list with the therapist's note
-          shown = shown.concat(by("ok"));
-          follow = rows.filter((r) => ["bad", "emerging", "not"].includes((m[r.v] || {}).s)).map((r) => {
-            const nt = G(String((m[r.v] || {}).note || "").trim().replace(/[.،]\s*$/, ""));
-            return T(r) + (nt ? ": " + nt : "");
-          });
-          emerging = []; not = [];
-        }
-        const sent = p.singles.map((k) => { const o = Q[k].options.find((x) => x.v === d[fid(g.v, k)]); return o && o.s ? T(o.s) : ""; }).filter(Boolean);
-        const note = String(d[key + "_note"] || "").trim();
-        if (!shown.length && !emerging.length && !not.length && !follow.length && !sent.length && !note) return;
-        n++;
-        out.push("", `## ${n}. ${p.title[lang]}`);
-        if (sent.length) out.push(sent.join(" "));
-        const list = (tone, head, items) => { if (items.length) out.push(`### {${tone}} ${head}`, ...items.map((x) => "- " + x)); };
-        list("g", p.okBad ? (ar ? "جوانب بدت سليمة:" : "Areas that appeared typical:") : H.g[lang], shown);
-        list("b", ar ? "جوانب نحتاج لمتابعتها في الجلسات القادمة:" : "Areas we will follow in the coming sessions:", follow);
-        list("a", H.a[lang], emerging);
-        list("b", H.b[lang], not);
-        if (not.length) anyNot = true;
-        if (not.length || emerging.length || follow.length) anyDiff = true;
-        if (note) out.push(...lines(note).map(G));
-      });
-
-      if (dev && anyNot) {
-        out.push("", "::box", G(ar
-          ? "عدم ظهور بعض المهارات خلال هذه الجلسة لا يعني بالضرورة أنها غير موجودة لدى {طفلكم|طفلتكم}؛ فكثير من الأطفال يحتاجون وقتاً ليألفوا المكان والأشخاص قبل أن يُظهروا ما يعرفونه. سنتأكد من هذه المهارات خلال الجلسات القادمة، ونسعد بملاحظاتكم عمّا {يفعله|تفعله} {طفلكم|طفلتكم} في المنزل."
-          : "Not seeing a skill in this session does not necessarily mean it is missing; many children need time to get used to a new place and new people before they show what they know. We will check these skills in the coming sessions, and we would love to hear what you notice at home."));
-      } else if (!dev && anyDiff) {
-        out.push("", "::box", G(ar
-          ? "هذه الملاحظات مبنية على جلسة واحدة، وقد يتأثر الأداء بالتعب أو القلق في اللقاء الأول. سنتحقق منها ونتعمّق فيها خلال التقييم الشامل والجلسات القادمة."
-          : "These observations come from a single session, and performance can be affected by tiredness or nerves at a first meeting. We will check them and look into them more closely in the comprehensive assessment and the coming sessions."));
+      // 2. reason for referral
+      const con = lblMany(CONCERNS, d.concerns, lang, pc).concat(String(d.concerns_other || "").trim() ? [d.concerns_other.trim()] : []);
+      const comp = lines(d.complaint).map(G);
+      if (con.length || comp.length) {
+        out.push("", "## " + (ar ? "ثانياً: سبب التحويل والمخاوف الرئيسية" : "2. Reason for Referral and Main Concerns"));
+        con.forEach((t) => out.push(`- ${t}`));
+        if (comp.length) out.push(ar ? "**وصف المشكلة كما يذكرها ولي الأمر / الحالة:**" : "**The problem as described by the parent / client:**", ...comp);
       }
 
-      const [rid, ropts] = RECS_BY[aud];
-      const recs = ropts.filter((o) => (d[rid] || []).includes(o.v)).map((o) => {
-        if (o.v !== "therapy") return T(o);
-        const f = FREQ_TXT[d.freq] || FREQ_TXT["2"];
-        return ar ? `البدء بجلسات العلاج الوظيفي بمعدل ${f.ar} أسبوعياً` : `Starting occupational therapy, ${f.en} per week`;
-      });
-      const extra = lines(d.recs_extra).map(G);
-      if (recs.length || extra.length) {
-        out.push("", "## " + (ar ? "التوصيات الأولية والخطوات القادمة" : "Initial recommendations and next steps"));
-        recs.forEach((r) => out.push("- " + r + "."));
-        if (extra.length) out.push(...extra);
+      // 3. history (only the items that were answered)
+      const hist = HISTORY.filter((r) => ["yes", "no"].includes(((d.history || {})[r.v] || {}).s));
+      if (hist.length) {
+        out.push("", "## " + (ar ? "ثالثاً: التاريخ التطوري والطبي" : "3. Developmental and Medical History"));
+        out.push(ar ? "| البند | الإجابة | تفاصيل |" : "| Item | Answer | Details |");
+        hist.forEach((r) => { const row = d.history[r.v]; out.push(`| ${r[lang]} | ${cellOf(row.s, lang)} | ${clean(row.note)} |`); });
       }
 
-      out.push("", T(tx.close));
-      out.push("", ar ? "**أخصائي/ة العلاج الوظيفي**" : "**Occupational Therapist**", ctx.therapistName || "", "[[SIG]]");
+      // 4. functional areas (only the domains with at least one answered item)
+      const rated = DOMAINS.filter((dom) => domainState(d, dom));
+      if (rated.length) {
+        out.push("", "## " + (ar ? "رابعاً: مجالات الأداء الوظيفي" : "4. Areas of Functional Performance"));
+        rated.forEach((dom, i) => {
+          out.push(`### ${i + 1}) ${dom.title[lang]}`);
+          out.push(ar ? "| البند | توجد صعوبة؟ | ملاحظات |" : "| Item | Difficulty? | Notes |");
+          const m = d["a_" + dom.id] || {};
+          dom.rows.filter((r) => ["yes", "no"].includes((m[r.v] || {}).s)).forEach((r) => out.push(`| ${r[lang]} | ${cellOf(m[r.v].s, lang)} | ${clean(m[r.v].note)} |`));
+        });
+      }
+
+      // 5. environment & aids
+      const needs = lblMany(NEEDS, d.needs, lang, pc);
+      if (needs.length || String(d.needs_notes || "").trim()) {
+        out.push("", "## " + (ar ? "خامساً: البيئة والمعينات" : "5. Environment and Aids"));
+        if (needs.length) out.push(`${(d.needs || []).includes("none") && needs.length === 1 ? "" : ar ? "يحتاج إلى: " : "Needs: "}${needs.join(sep)}.`);
+        if (String(d.needs_notes || "").trim()) out.push(`${ar ? "ملاحظات" : "Notes"}: ${G(d.needs_notes.trim())}`);
+      }
+
+      // 6. summary of findings
+      out.push("", "## " + (ar ? "سادساً: ملخص النتائج" : "6. Summary of Findings"));
+      out.push(ar ? "| المجال | توجد صعوبة في المجال؟ | ملاحظات |" : "| Area | Difficulty in the area? | Notes |");
+      DOMAINS.forEach((dom) => out.push(`| ${dom.short[lang]} | ${cellOf(domainState(d, dom), lang)} | ${clean(G(d["sum_" + dom.id] || ""))} |`));
+      const str = lines(d.strengths).map(G);
+      if (str.length) { out.push("", ar ? "**نقاط القوة لدى الحالة:**" : "**Strengths:**"); str.forEach((t) => out.push(`- ${t}`)); }
+
+      // 7. decision
+      const n = DOMAINS.filter((dom) => domainState(d, dom) === "yes").length;
+      const decV = d.decision || (rated.length ? (n >= 2 ? "needs" : n === 1 ? "follow" : "not") : "");
+      const dec = DECISION.find((o) => o.v === decV);
+      out.push("", "## " + (ar ? "سابعاً: القرار" : "7. Decision"));
+      if (dec) out.push(`**${dec[lang]}:** ${dec.note[lang]}`);
+      const tests = lblMany(TESTS, d.tests, lang, pc);
+      if (tests.length) { out.push(ar ? "**تقييم مقنن مقترح:**" : "**Suggested standardized assessment:**"); tests.forEach((t) => out.push(`- ${t}`)); }
+      const ref = lblMany(REFER, d.refer, lang, pc);
+      if (ref.length) out.push(`${ar ? "**تحويل لخدمات أخرى:**" : "**Referral to other services:**"} ${ref.join(sep)}.`);
+      const notes = lines(d.notes).map(G);
+      if (notes.length) out.push(ar ? "**ملاحظات إضافية:**" : "**Additional notes:**", ...notes);
+
+      // signatures
+      out.push("", ar ? "**إعداد:**" : "**Prepared by:**");
+      out.push(ar ? "| التخصص | الاسم | التوقيع |" : "| Specialty | Name | Signature |");
+      out.push(ar ? `| أخصائي العلاج الوظيفي | ${ctx.therapistName || ""} | [[SIG]] |` : `| Occupational Therapist | ${ctx.therapistName || ""} | [[SIG]] |`);
+      out.push(ar ? `| ولي الأمر | ${p.guardian_name || ""} |  |` : `| Parent / guardian | ${p.guardian_name || ""} |  |`);
       return out.join("\n");
     },
   };
-
   window.Forms.scanning = form;
 })();

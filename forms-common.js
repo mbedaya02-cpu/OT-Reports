@@ -163,7 +163,21 @@
   const toEnglish = (text, pcAr, pcEn) => translate(text, "en", pcAr, pcEn);
   const arabicLines = (text) => String(text || "").split("\n").filter((l) => AR_RE.test(l)).length;
 
-  window.FC = { DEPT, S, toEnglish, translate, isForeign, foreignLines, arabicLines, L, O, joinList, ageParts, ageString, NATIONALITIES, nationality, personCtx, gx, cap, lines, optOf, lbl, lblMany, isEmpty, d10, dmy, cell,
+  // languages the child speaks (chosen in the child's file; printed in every plan and report)
+  const SPOKEN = [
+    { v: "ar", ar: "العربية", en: "Arabic" }, { v: "en", ar: "الإنجليزية", en: "English" },
+    { v: "ur", ar: "الأردية", en: "Urdu" }, { v: "hi", ar: "الهندية", en: "Hindi" }, { v: "ml", ar: "المالايالامية", en: "Malayalam" },
+    { v: "fr", ar: "الفرنسية", en: "French" }, { v: "fa", ar: "الفارسية", en: "Persian" }, { v: "tl", ar: "الفلبينية", en: "Filipino" },
+  ];
+  function spokenLang(p, lang) {
+    const names = ((p && p.languages) || []).map((v) => (SPOKEN.find((o) => o.v === v) || {})[lang]).filter(Boolean);
+    const other = String((p && p.language_other) || "").trim();
+    if (other) names.push(other);
+    if (!names.length) return "";
+    return lang === "ar" ? names.join(" و") : names.length > 1 ? names.slice(0, -1).join(", ") + " and " + names[names.length - 1] : names[0];
+  }
+  const langLine = (p, lang) => { const t = spokenLang(p, lang); return t ? [(lang === "ar" ? "اللغة المحكية: " : "Language(s) spoken: ") + t] : []; };
+  window.FC = { DEPT, SPOKEN, spokenLang, langLine, S, toEnglish, translate, isForeign, foreignLines, arabicLines, L, O, joinList, ageParts, ageString, NATIONALITIES, nationality, personCtx, gx, cap, lines, optOf, lbl, lblMany, isEmpty, d10, dmy, cell,
     AR_ORD, EN_ORD, AR_COUNT, EN_COUNT, endOfReport };
   window.Forms = window.Forms || {};
 })();

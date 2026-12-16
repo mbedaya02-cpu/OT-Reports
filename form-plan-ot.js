@@ -328,7 +328,7 @@
         `الجنسية: ${nationality(p.nationality, "ar")}`, `رقم الملف: ${p.file_no}`,
         `تاريخ انتهاء الخطة: ${dmy(ctx.endDate)}`, `تاريخ إعادة التقييم: ${dmy(ctx.endDate)}`,
         `عدد الجلسات الأسبوعية: ${d.frequency || ""}`, `مدة الجلسة: ${d.duration ? d.duration + " دقيقة" : ""}`,
-        `الخدمة / التخصص: العلاج الوظيفي`, `مدة الخطة: (${months}) أشهر`);
+        `الخدمة / التخصص: العلاج الوظيفي`, `مدة الخطة: (${months}) أشهر`, ...window.FC.langLine(p, "ar"));
       else out.push(
         `Name: ${pc.full}`, `Plan start date: ${dmy(ctx.startDate)}`,
         `Date of birth: ${dmy(p.dob)}`, `Center: ${ctx.centerShort}`,
@@ -337,7 +337,7 @@
         `Nationality: ${nationality(p.nationality, "en")}`, `File no.: ${p.file_no}`,
         `Plan end date: ${dmy(ctx.endDate)}`, `Re-evaluation date: ${dmy(ctx.endDate)}`,
         `Sessions per week: ${d.frequency || ""}`, `Session length: ${d.duration ? d.duration + " minutes" : ""}`,
-        `Service: Occupational Therapy`, `Plan duration: (${months}) months`);
+        `Service: Occupational Therapy`, `Plan duration: (${months}) months`, ...window.FC.langLine(p, "en"));
 
       // Summary: referral sentence, how the assessment was done, then each assessed area
       out.push("", "## " + (ar ? "ملخص تقييم الحالة:" : "Case Assessment Summary:"));

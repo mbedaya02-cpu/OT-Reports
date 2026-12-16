@@ -234,10 +234,10 @@
       out.push("# " + (ctx.reeval ? (ar ? "تقرير إعادة تقييم" : "Re-Evaluation Report") : (ar ? "تقرير تقييم" : "Evaluation Report")));
       out.push("::info2");
       if (ar) {
-        out.push(`الاسم: ${pc.full}`, `الجنسية: ${nationality(p.nationality, "ar")}`, `تاريخ الميلاد: ${dmy(p.dob)}`, `العمر الزمني: ${pc.age}`,
+        out.push(`الاسم: ${pc.full}`, `الجنسية: ${nationality(p.nationality, "ar")}`, ...window.FC.langLine(p, "ar"), `تاريخ الميلاد: ${dmy(p.dob)}`, `العمر الزمني: ${pc.age}`,
           `تاريخ كتابة التقرير: ${dmy(ctx.reportDate)}`, `رقم الملف: ${p.file_no}`, `المركز: ${ctx.centerShort}`);
       } else {
-        out.push(`Name: ${pc.full}`, `Nationality: ${nationality(p.nationality, "en")}`, `Date of Birth: ${dmy(p.dob)}`, `Chronological Age: ${pc.age}`,
+        out.push(`Name: ${pc.full}`, `Nationality: ${nationality(p.nationality, "en")}`, ...window.FC.langLine(p, "en"), `Date of Birth: ${dmy(p.dob)}`, `Chronological Age: ${pc.age}`,
           `Report Date: ${dmy(ctx.reportDate)}`, `File No.: ${p.file_no}`, `Center: ${ctx.centerShort}`);
       }
       out.push("", "## " + (ar ? "التقييم" : "Assessment"));

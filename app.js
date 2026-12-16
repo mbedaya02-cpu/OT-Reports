@@ -25,7 +25,7 @@
   try { document.title = `${FC.DEPT.app_ar} | ${FC.DEPT.app_en}`; } catch (_) {}
   // Interface language (ar / en). Documents keep their own language toggle.
   const UI = window.I18N ? I18N.lang : "ar";
-  const CREDIT = `<footer class="credit" data-notr dir="ltr">CREATED BY: MAHMOUD AHMAD JABER, 2026 <span style="opacity:.55">· v2026-12-10b</span></footer>`;
+  const CREDIT = `<footer class="credit" data-notr dir="ltr">CREATED BY: MAHMOUD AHMAD JABER, 2026 <span style="opacity:.55">· v2026-12-16</span></footer>`;
   const tx = (o) => (o ? ((UI === "en" && o.en) ? o.en : (o.ar || o.en || "")) : "");
   // Ratings that are not positive: the therapist must write what was observed (all forms)
   const NEG_VALUES = ["abnormal", "bad", "some", "none", "partial", "no", "not", "emerging", "assisted", "unable", "hyper", "hypo", "seeking"];
@@ -33,6 +33,7 @@
   // what is still missing: notes of non-positive ratings, and the description boxes that open for a problem
   function missingNotes(sections, data) {
     const out = [];
+    if (FC.DEPT.id === "ot") return out;   // OT: a note after a rating is optional
     sections.forEach((sec) => {
       if (sec.show && !sec.show(data)) return;
       sec.fields.forEach((f) => {
@@ -65,8 +66,10 @@
   const REPORT_TYPES = Object.keys(KIND).filter((t) => !RETIRED_TYPES.includes(t));
   // display names: the stored type stays the same (old documents, filters and reminders keep working); only the name shown changes
   const TYPE_NAME = { "تقرير تقييم مرحلي": "تقرير تقييم الأداء الحالي" };
+  if (FC.DEPT.id === "ot") TYPE_NAME["تقرير الملاحظة الأولية"] = "التقييم الأولي (Initial Screening)";
   const typeName = (t) => TYPE_NAME[t] || t || "";
   const REPORT_HINT = { "تقرير الملاحظة الأولية": "Initial Scanning — انطباع الجلسة الأولى للأهل", "نموذج تحويل (Referral)": "تحويل لتخصص آخر: لمين، ليش، وشو المطلوب بالضبط", "تقرير التقييم الأولي": "نموذج مختصر (ST_IA)", "تقرير تقييم": "التقييم الشامل بالعربي أو الإنجليزي", "تقرير إعادة تقييم": "نفس نموذج التقييم الشامل", "تقرير تقييم مرحلي": "تقرير التقدم المرتبط بالخطة", "تقرير خروج": "عند إنهاء العلاج", "تقرير لجهة خارجية": "مدرسة / تأمين / طبيب" };
+  if (FC.DEPT.id === "ot") REPORT_HINT["تقرير الملاحظة الأولية"] = "نموذج التقييم الأولي للعلاج الوظيفي";
   const PLAN_STATUS = ["سارية", "تم التجديد", "منتهية", "ملغاة"];
   const PATIENT_STATUS = ["نشط", "متوقف مؤقتاً", "مُخرَّج"];
 
@@ -477,6 +480,8 @@
       <div class="field"><label class="f">الجنس *</label><select class="input" name="gender"><option></option>${["ذكر", "أنثى"].map((g) => `<option ${p.gender === g ? "selected" : ""}>${g}</option>`).join("")}</select></div>
       <div class="field"><label class="f">الجنسية</label><input class="input" name="nationality" list="natList" value="${esc(p.nationality)}">
         <datalist id="natList">${FC.NATIONALITIES.map((n) => `<option value="${n[0]}">`).join("")}</datalist></div>
+      <div class="field" style="grid-column:1/-1"><label class="f">اللغة المحكية <span class="hint">(بتطلع بكل خطة وتقرير)</span></label><div class="chips" id="spk" data-notr>${FC.SPOKEN.map((o) => `<button type="button" class="chip ${(p.languages || []).includes(o.v) ? "on" : ""}" data-v="${o.v}">${UI === "en" ? o.en : o.ar}</button>`).join("")}</div>
+        <input class="input" name="language_other" value="${esc(p.language_other)}" placeholder="لغة أخرى (اكتبها)" style="margin-top:6px"></div>
       <div class="field"><label class="f">اسم ولي الأمر</label><input class="input" name="guardian_name" value="${esc(p.guardian_name)}"></div>
       <div class="field"><label class="f">رقم الهاتف</label><input class="input mono" name="phone" value="${esc(p.phone)}"></div>
       <div class="field"><label class="f">شركة التأمين</label><input class="input" name="insurance_company" list="insList" value="${esc(p.insurance_company)}">
@@ -494,6 +499,7 @@
       onOk: async (root) => {
         const data = {};
         ["center", "file_no", "full_name", "full_name_en", "gender", "nationality", "guardian_name", "phone", "insurance_company", "insurance_no", "diagnosis", "status", "notes"].forEach((k) => data[k] = val(root, k));
+        data.languages = [...root.querySelectorAll("#spk .chip.on")].map((c) => c.dataset.v); data.language_other = val(root, "language_other");
         data.dob = toPb(val(root, "dob")); data.start_date = toPb(val(root, "start_date")); data.eval_date = toPb(val(root, "eval_date"));
         if (canAssign) data.therapists = [...root.querySelectorAll("#thr .chip.on")].map((c) => c.dataset.id);
         if (!data.center) { toast("اختر المركز اللي بينضاف عليه الطفل (بداية أو ألباين).", true); return false; }
@@ -503,6 +509,7 @@
         toast("تم الحفظ"); done && done(rec);
       },
     });
+    m.querySelector("#spk").onclick = (e) => { const c = e.target.closest(".chip"); if (c) c.classList.toggle("on"); };
     const thr = m.querySelector("#thr");
     if (thr) {
       // Only the therapists of the selected center (plus anyone already assigned).
@@ -532,7 +539,7 @@
     const info = [
       ["رقم الملف", `<span class="mono">${esc(p.file_no)}</span>`], ["المركز", centerTag(p.center)],
       ["تاريخ الميلاد", `${d10(p.dob) || "—"} <span class="muted">(${esc(A.ageString(p.dob, today(), UI)) || "—"})</span>`],
-      ["الجنس", esc(p.gender || "—")], ["الجنسية", esc(p.nationality || "—")], ["ولي الأمر", esc(p.guardian_name || "—")], ["الهاتف", `<span class="mono">${esc(p.phone || "—")}</span>`],
+      ["الجنس", esc(p.gender || "—")], ["الجنسية", esc(p.nationality || "—")], ["اللغة المحكية", esc(FC.spokenLang(p, UI === "en" ? "en" : "ar") || "—")], ["ولي الأمر", esc(p.guardian_name || "—")], ["الهاتف", `<span class="mono">${esc(p.phone || "—")}</span>`],
       ["التأمين", esc([p.insurance_company, p.insurance_no].filter(Boolean).join(" · ") || "—")], ["التشخيص", esc(p.diagnosis || "—")],
       ["تاريخ التقييم", d10(p.eval_date) || (lastEval ? `<span class="muted">${d10(lastEval.report_date)} (من آخر تقرير تقييم)</span>` : "—")], ["بدء العلاج", d10(p.start_date) || "—"], ["الأخصائي", esc(((p.expand && p.expand.therapists) || []).map((t) => t.name).join("، ") || "—")],
     ];
@@ -942,6 +949,7 @@
     function renderField(f) {
       fieldsById[f.id] = f;
       const hidden = f.show && !f.show(data) ? " hidden" : "";
+      if (f.type === "note") return `<div class="q${hidden}" data-fid="${f.id}"><div class="note-box">${esc(tx(f.label))}</div></div>`;   // guidance only, nothing to fill
       const lab = f.label && f.label.ar ? `<div class="q-label">${esc(tx(f.label))}${f.type === "multi" ? '<span class="tag">اختيار متعدد</span>' : ""}</div>` : "";
       const sugg = (f.suggest || []).length ? `<div class="chips sugg-row">${f.suggest.map((s, i) => `<button type="button" class="chip sugg" data-sugg="${f.id}" data-i="${i}" title="${UI === "en" ? "" : esc(FC.gx(s.en || "", pcFor("en")))}">+ ${esc(gxUi(s))}</button>`).join("")}</div>` : "";
       const v = data[f.id];
@@ -962,7 +970,7 @@
               const cur = ((v || {})[r.v] || {})[g.key];
               return `<button type="button" class="chip${cur === o.v ? " on" : ""}" data-path="${f.id}.${r.v}.${g.key}" data-v="${esc(o.v)}" data-mode="single">${esc(tx(o))}</button>`;
             }).join("")}</div></td>`).join("")}
-            <td style="min-width:200px"><input class="input mnote${rowNeg(f, (v || {})[r.v]) || (((v || {})[r.v] || {}).note || "").trim() ? "" : " hidden"}" data-mnote="${f.id}.${r.v}" placeholder="اكتب ما لاحظته (إلزامي)" data-path="${f.id}.${r.v}.note" value="${esc(((v || {})[r.v] || {}).note)}"></td></tr>`).join("")}</tbody></table></div>`; break;
+            <td style="min-width:200px"><input class="input mnote${FC.DEPT.id === "ot" || rowNeg(f, (v || {})[r.v]) || (((v || {})[r.v] || {}).note || "").trim() ? "" : " hidden"}" data-mnote="${f.id}.${r.v}" placeholder="${FC.DEPT.id === "ot" ? "ملاحظات (اختياري)" : "اكتب ما لاحظته (إلزامي)"}" data-path="${f.id}.${r.v}.note" value="${esc(((v || {})[r.v] || {}).note)}"></td></tr>`).join("")}</tbody></table></div>`; break;
         case "goals": inner = `<div id="goalsEditor"></div>`; break;
         case "plangoals": inner = `<div id="planGoals"></div>`; break;
       }
@@ -1046,7 +1054,7 @@
       }
       Object.values(fieldsById).forEach((f) => { if (!f.show) return; const el = formRoot.querySelector(`[data-fid="${f.id}"]`); if (el) el.classList.toggle("hidden", !f.show(data)); });
       // every rating row that is not positive (غير سليم، جزئياً، لم يتعرّف، لا يستخدم…) opens a note box, and the note is required
-      Object.values(fieldsById).forEach((f) => { if (f.type !== "matrix") return; f.rows.forEach((r) => {
+      if (FC.DEPT.id !== "ot") Object.values(fieldsById).forEach((f) => { if (f.type !== "matrix") return; f.rows.forEach((r) => {
         const el = formRoot.querySelector(`[data-mnote="${f.id}.${r.v}"]`); if (!el) return;
         const row = (data[f.id] || {})[r.v] || {}, open = rowNeg(f, row) || !!String(row.note || "").trim(), was = !el.classList.contains("hidden");
         el.classList.toggle("hidden", !open); if (open && !was) el.focus();
@@ -1055,7 +1063,7 @@
     function updateCounts() {
       sections.forEach((s) => {
         const el = main.querySelector(`[data-cnt="${s.id}"]`); if (!el) return;
-        const fs = s.fields.filter((f) => !["goals", "plangoals"].includes(f.type) && (!f.show || f.show(data)));
+        const fs = s.fields.filter((f) => !["goals", "plangoals", "note"].includes(f.type) && (!f.show || f.show(data)));
         if (!fs.length) { el.textContent = ""; return; }
         const n = fs.filter((f) => !FC.isEmpty(data[f.id])).length;
         el.textContent = `${n}/${fs.length}`; el.classList.toggle("done", n === fs.length);
@@ -1579,7 +1587,8 @@
         ${card("#/try/plan", FC.DEPT.plan_ar, "بيانات الخطة، ملخص التقييم، الأهداف وجداولها، المتابعة والاعتماد", FC.DEPT.id === "ot" ? "نموذج OT_TP" : "نموذج ST_TP")}
         ${card(T("تقرير تقييم"), "تقرير تقييم", "التقييم الشامل بالعربي أو الإنجليزي", "Evaluation Report")}
         ${card(T("نموذج تحويل (Referral)"), "نموذج تحويل (Referral)", "تحويل مختصر وواضح لتخصص آخر: الجهة، المطلوب بالضبط، وملخص الحالة", "Referral")}
-        ${card(T("تقرير الملاحظة الأولية"), "تقرير الملاحظة الأولية", "انطباع الجلسة الأولى للأهل: تقييم المهارات بأزرار وتقرير دافئ جاهز", "Initial Scanning")}
+        ${FC.DEPT.id === "ot" ? card(T("تقرير الملاحظة الأولية"), "التقييم الأولي (Initial Screening)", "نموذج التقييم الأولي للعلاج الوظيفي: البيانات، التاريخ، 8 مجالات (توجد صعوبة؟ نعم / لا)، الملخص والقرار", "Initial Screening")
+          : card(T("تقرير الملاحظة الأولية"), "تقرير الملاحظة الأولية", "انطباع الجلسة الأولى للأهل: تقييم المهارات بأزرار وتقرير دافئ جاهز", "Initial Scanning")}
         ${card(T("تقرير تقييم مرحلي"), "تقرير تقييم الأداء الحالي", "مرتبط بأهداف الخطة (خطة تجريبية جاهزة للمعاينة)", "نموذج PRO_REP")}
         ${card(T("تقرير خروج"), "تقرير خروج", "عند إنهاء العلاج", "")}
       </div>

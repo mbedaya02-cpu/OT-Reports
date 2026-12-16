@@ -462,9 +462,9 @@
       if (ctx.centerFull) out.push("^^ " + ctx.centerFull);
       out.push("^^ " + (ar ? "قسم النطق واللغة" : "Speech and Language Department"), "", "::info4");
       const dob = ctx.patient.dob ? window.FC.dmy(ctx.patient.dob) : "—";
-      if (ar) out.push(`الاسم: ${pc.full}`, `رقم الملف: ${ctx.patient.file_no || ""}`, `تاريخ الميلاد: ${dob}`, `العمر التقريبي: ${approx}`,
+      if (ar) out.push(`الاسم: ${pc.full}`, `رقم الملف: ${ctx.patient.file_no || ""}`, `تاريخ الميلاد: ${dob}`, ...window.FC.langLine(ctx.patient, "ar"), `العمر التقريبي: ${approx}`,
         `تاريخ الجلسة: ${longDate(ctx.reportDate, true)}`, `الأخصائي/ة: ${ctx.therapistName || ""}`, `الفئة العمرية: ${g.ar}`, `${aud === "young" ? `الحضور مع ${pc.female ? "الطفلة" : "الطفل"}` : "المرافق"}: ${att ? att.ar : ""}`);
-      else out.push(`Name: ${pc.full}`, `File no.: ${ctx.patient.file_no || ""}`, `Date of birth: ${dob}`, `Approximate age: ${approx}`,
+      else out.push(`Name: ${pc.full}`, `File no.: ${ctx.patient.file_no || ""}`, `Date of birth: ${dob}`, ...window.FC.langLine(ctx.patient, "en"), `Approximate age: ${approx}`,
         `Session date: ${longDate(ctx.reportDate, false)}`, `Therapist: ${ctx.therapistName || ""}`, `Age group: ${g.en}`, `${aud === "young" ? "Attending with the child" : "Companion"}: ${att ? att.en : ""}`);
 
       out.push("", "::box", T(tx.intro));

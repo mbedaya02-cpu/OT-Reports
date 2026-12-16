@@ -16,8 +16,8 @@
   function header(title, ctx, extra) {
     const ar = ctx.lang === "ar", pc = ctx.pc, p = ctx.patient;
     const out = ["# " + title, "::info2"];
-    if (ar) out.push(`الاسم: ${pc.full}`, `الجنسية: ${nationality(p.nationality, "ar")}`, `تاريخ الميلاد: ${dmy(p.dob)}`, `العمر الزمني: ${pc.age}`);
-    else out.push(`Name: ${pc.full}`, `Nationality: ${nationality(p.nationality, "en")}`, `Date of Birth: ${dmy(p.dob)}`, `Chronological Age: ${pc.age}`);
+    if (ar) out.push(`الاسم: ${pc.full}`, `الجنسية: ${nationality(p.nationality, "ar")}`, ...window.FC.langLine(p, "ar"), `تاريخ الميلاد: ${dmy(p.dob)}`, `العمر الزمني: ${pc.age}`);
+    else out.push(`Name: ${pc.full}`, `Nationality: ${nationality(p.nationality, "en")}`, ...window.FC.langLine(p, "en"), `Date of Birth: ${dmy(p.dob)}`, `Chronological Age: ${pc.age}`);
     (extra || []).forEach((x) => out.push(x));
     return out;
   }

@@ -185,9 +185,9 @@
       ] },
       ...AREAS.map((a) => ({ id: a.id, title: L("النتائج: " + a.title.ar, "Findings: " + a.title.en), fields: [
         { id: a.id, type: "matrix", tone: true, label: a.scale === "sens"
-          ? L("الأداء الملاحظ: الاستجابة الحسية لكل جهاز (مفرطة / منخفضة / بحث حسي = اكتب ما لاحظته)", "Observed performance: sensory response per system (over / under / seeking = write what you observed)")
-          : a.scale === "stat" ? L("الأداء الملاحظ: مناسب / غير مناسب (غير مناسب = اكتب ما لاحظته)", "Observed performance: adequate / impaired (impaired = write what you observed)")
-          : L("الأداء الملاحظ: مستقل / بمساعدة / غير قادر (بمساعدة أو غير قادر = اكتب ما لاحظته)", "Observed performance: independent / with help / unable (with help or unable = write what you observed)"),
+          ? L("الأداء الملاحظ: الاستجابة الحسية لكل جهاز (ملاحظات اختيارية)", "Observed performance: sensory response per system (notes optional)")
+          : a.scale === "stat" ? L("الأداء الملاحظ: مناسب / غير مناسب (ملاحظات اختيارية)", "Observed performance: adequate / impaired (notes optional)")
+          : L("الأداء الملاحظ: مستقل / بمساعدة / غير قادر (ملاحظات اختيارية)", "Observed performance: independent / with help / unable (notes optional)"),
           rows: a.rows, groups: [{ key: "s", options: SCALE[a.scale] }] },
         ...(a.id === "fine" ? [
           { id: "hand", type: "single", label: L("اليد المسيطرة", "Hand dominance"), options: HAND },
@@ -197,13 +197,7 @@
         { id: a.id + "_extra", type: "list", label: L("ملاحظات إضافية على الأداء (اختياري)", "Additional notes on performance (optional)") },
         { id: a.id + "_fa", type: "textarea", label: L("التحليل الوظيفي: أثر الأداء على المشاركة اليومية (فارغ = جملة تلقائية حسب التقييم)", "Functional analysis: effect on daily participation (empty = automatic sentence from the ratings)"), suggest: FA[a.id] || [] },
       ] })),
-      { id: "goals", title: L("6. أهداف العلاج الوظيفي", "6. Occupational Therapy Goals"), fields: [
-        { id: "goal_domains", type: "multi", label: L("الأهداف العامة (حسب نتائج التقييم)", "General goals (based on the findings)"), options: PF.DOMAINS || [] },
-        ...(PF.DOMAINS || []).map((o) => ({ id: "g_" + o.v, type: "list", label: L(`${o.ar}: الأهداف القابلة للقياس (سطر لكل هدف — بدّل X بالرقم)`, `${o.en}: measurable goals (one per line — replace X with the number)`),
-          suggest: (PF.STG_BANK || {})[o.v] || [], show: (d) => (d.goal_domains || []).includes(o.v) })),
-        { id: "goals_other", type: "list", label: L("أهداف أخرى (سطر لكل هدف)", "Other goals (one per line)") },
-      ] },
-      { id: "recs", title: L("7. التوصيات", "7. Recommendations"), fields: [
+      { id: "recs", title: L("6. التوصيات", "6. Recommendations"), fields: [
         { id: "sessions", type: "single", label: L("عدد الجلسات أسبوعياً", "Sessions per week"), options: NUMS([1, 2, 3, 4, 5]) },
         { id: "min_months", type: "single", label: L("لفترة لا تقل عن (أشهر)", "For at least (months)"), options: NUMS([3, 6, 9, 12]) },
         { id: "plan_months", type: "single", label: L("مدة الخطة العلاجية الفردية (أشهر)", "Individual treatment plan duration (months)"), options: NUMS([3, 6, 9, 12]) },
@@ -218,7 +212,7 @@
     ],
 
     defaults() {
-      const d = { methods: ["observation", "parent", "functional"], std: [], duration: "60", obs: [], dx: [], purpose: ["function", "plan"], goal_domains: [],
+      const d = { methods: ["observation", "parent", "functional"], std: [], duration: "60", obs: [], dx: [], purpose: ["function", "plan"], 
         sessions: "2", min_months: "6", plan_months: "6", reassess: "6", recs: ["enroll", "parents_attend"], school_recs: [], home: [] };
       AREAS.forEach((a) => { d[a.id] = {}; a.rows.forEach((r) => { d[a.id][r.v] = { s: "na" }; }); });
       return d;
@@ -232,9 +226,9 @@
       // 1. basic information
       out.push("## " + (ar ? "1. المعلومات الأساسية" : "1. Basic Information"), "::info2");
       const dx = (ar ? d.dx_custom || d.dx_custom_en : d.dx_custom_en || d.dx_custom) || lblMany(OT_DX, d.dx, lang, pc).join(" + ") || (ar ? p.diagnosis || "" : "");
-      if (ar) out.push(`الاسم: ${pc.full}`, `الجنسية: ${nationality(p.nationality, "ar")}`, `تاريخ الميلاد: ${dmy(p.dob)}`, `العمر الزمني: ${pc.age}`,
+      if (ar) out.push(`الاسم: ${pc.full}`, `الجنسية: ${nationality(p.nationality, "ar")}`, ...window.FC.langLine(p, "ar"), `تاريخ الميلاد: ${dmy(p.dob)}`, `العمر الزمني: ${pc.age}`,
         `تاريخ التقييم: ${dmy(ctx.reportDate)}`, `رقم الملف: ${p.file_no}`, `المركز: ${ctx.centerShort}`);
-      else out.push(`Name: ${pc.full}`, `Nationality: ${nationality(p.nationality, "en")}`, `Date of Birth: ${dmy(p.dob)}`, `Chronological Age: ${pc.age}`,
+      else out.push(`Name: ${pc.full}`, `Nationality: ${nationality(p.nationality, "en")}`, ...window.FC.langLine(p, "en"), `Date of Birth: ${dmy(p.dob)}`, `Chronological Age: ${pc.age}`,
         `Assessment Date: ${dmy(ctx.reportDate)}`, `File No.: ${p.file_no}`, `Center: ${ctx.centerShort}`);
       if (d.informant) out.push(`${ar ? "مصدر المعلومات" : "Informant"}: ${lbl(INFORMANT, d.informant, lang, pc)}`);
       if (String(d.school || "").trim()) out.push(`${ar ? "المدرسة / الصف" : "School / Grade"}: ${d.school}`);
@@ -318,20 +312,8 @@
         if (fa.length) { out.push(FA_H); out.push(...fa); }
       });
 
-      // 7. goals
-      const goalBlocks = (d.goal_domains || []).map((v) => [lbl(PF.DOMAINS || [], v, lang, pc), lines(d["g_" + v]).map(G)]).filter((x) => x[0]);
-      const gOther = lines(d.goals_other).map(G);
-      if (goalBlocks.length || gOther.length) {
-        out.push("", "## " + (ar ? "7. أهداف العلاج الوظيفي" : "7. Occupational Therapy Goals"));
-        goalBlocks.forEach(([dom, gs]) => {
-          out.push("### " + G(ar ? `${dom} لدى {C} {ليصل|لتصل} إلى مستوى الكفاية المطلوبة.` : `${dom} so that {N} reaches the required level of competence.`));
-          gs.forEach((t) => out.push(`- ${t.replace(/[.،]\s*$/, "")}.`));
-        });
-        gOther.forEach((t) => out.push(`- ${t}`));
-      }
-
       // 8. recommendations
-      out.push("", "## " + (ar ? "8. التوصيات" : "8. Recommendations"));
+      out.push("", "## " + (ar ? "7. التوصيات" : "7. Recommendations"));
       const recs = [];
       if ((d.recs || []).includes("enroll")) recs.push(lbl(RECS, "enroll", lang, pc));
       if (d.sessions) recs.push(ar ? `ينصح الأخصائي ب${AR_COUNT[d.sessions] || d.sessions + " جلسات"} علاج وظيفي أسبوعياً${d.min_months ? `، ولفترة لا تقل عن ${d.min_months} شهور` : ""}.` : `The therapist recommends ${EN_COUNT[d.sessions] || d.sessions + " sessions"} of occupational therapy per week${d.min_months ? ` for no less than ${d.min_months} months` : ""}.`);

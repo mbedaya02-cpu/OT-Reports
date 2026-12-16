@@ -107,9 +107,9 @@
       const out = ["# " + (ar ? "نموذج تحويل" : "Referral Form")];
       if (ctx.centerFull) out.push("^^ " + ctx.centerFull + (ar ? " — " + window.FC.DEPT.dept_ar : " — " + window.FC.DEPT.dept_en));
       out.push("", "::info4");
-      if (ar) out.push(`الاسم: ${pc.full}`, `رقم الملف: ${p.file_no || ""}`, `تاريخ الميلاد: ${dmy(p.dob)}`, `العمر: ${pc.age}`,
+      if (ar) out.push(`الاسم: ${pc.full}`, `رقم الملف: ${p.file_no || ""}`, `تاريخ الميلاد: ${dmy(p.dob)}`, `العمر: ${pc.age}`, ...window.FC.langLine(p, "ar"),
         `تاريخ التحويل: ${dmy(ctx.reportDate)}`, `الأولوية: ${lbl(URGENCY, d.urgency, lang, pc)}`, `من: ${ctx.therapistName || ""} (${window.FC.DEPT.dept_ar})`, `إلى: ${toFull}`);
-      else out.push(`Name: ${pc.full}`, `File no.: ${p.file_no || ""}`, `Date of birth: ${dmy(p.dob)}`, `Age: ${pc.age}`,
+      else out.push(`Name: ${pc.full}`, `File no.: ${p.file_no || ""}`, `Date of birth: ${dmy(p.dob)}`, `Age: ${pc.age}`, ...window.FC.langLine(p, "en"),
         `Referral date: ${dmy(ctx.reportDate)}`, `Priority: ${lbl(URGENCY, d.urgency, lang, pc)}`, `From: ${ctx.therapistName || ""} (${window.FC.DEPT.dept_en})`, `To: ${toFull}`);
 
       // the request first, in one clear sentence + the exact question
