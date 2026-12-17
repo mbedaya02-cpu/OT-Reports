@@ -25,7 +25,7 @@
   try { document.title = `${FC.DEPT.app_ar} | ${FC.DEPT.app_en}`; } catch (_) {}
   // Interface language (ar / en). Documents keep their own language toggle.
   const UI = window.I18N ? I18N.lang : "ar";
-  const CREDIT = `<footer class="credit" data-notr dir="ltr">CREATED BY: MAHMOUD AHMAD JABER, 2026 <span style="opacity:.55">· v2026-12-16</span></footer>`;
+  const CREDIT = `<footer class="credit" data-notr dir="ltr">CREATED BY: MAHMOUD AHMAD JABER, 2026 <span style="opacity:.55">· v2026-12-17</span></footer>`;
   const tx = (o) => (o ? ((UI === "en" && o.en) ? o.en : (o.ar || o.en || "")) : "");
   // Ratings that are not positive: the therapist must write what was observed (all forms)
   const NEG_VALUES = ["abnormal", "bad", "some", "none", "partial", "no", "not", "emerging", "assisted", "unable", "hyper", "hypo", "seeking"];
@@ -58,7 +58,7 @@
     };
     window.__onRecords = (res) => { const map = {}; walk(res, map, 0); if (Object.keys(map).length) I18N.add(map); };
   }
-  const ROLE = { admin: "مدير النظام", therapist: "أخصائي نطق", reception: "استقبال" };
+  const ROLE = { admin: "مدير النظام", therapist: FC.DEPT.id === "ot" ? "أخصائي علاج وظيفي" : "أخصائي نطق", reception: "استقبال" };
   // report_type -> form kind
   const KIND = { "تقرير الملاحظة الأولية": "scanning", "نموذج تحويل (Referral)": "referral", "تقرير التقييم الأولي": "initial", "تقرير تقييم": "evaluation", "تقرير إعادة تقييم": "evaluation", "تقرير تقييم مرحلي": "progress", "تقرير خروج": "discharge", "تقرير لجهة خارجية": "external" };
   // retired types: no new documents of these kinds; documents already saved still open, export and print as before

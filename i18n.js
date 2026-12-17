@@ -14,7 +14,7 @@
   const D = {
     // app / roles / navigation
     "تقارير قسم النطق واللغة": "Speech and Language Reports",
-    "مدير النظام": "Administrator", "أخصائي نطق": "Speech therapist", "استقبال": "Reception",
+    "مدير النظام": "Administrator", "أخصائي نطق": "Speech therapist", "أخصائي علاج وظيفي": "Occupational therapist", "استقبال": "Reception",
     "الرئيسية": "Home", "المرضى": "Patients", "النماذج": "Forms", "آخر المستندات": "Latest documents",
     "المستخدمون": "Users", "سجل الحركات": "Activity log", "الإعدادات": "Settings", "ملفي": "My profile",
     "كل المراكز": "All centers", "المركز": "Center", "خروج": "Log out",
